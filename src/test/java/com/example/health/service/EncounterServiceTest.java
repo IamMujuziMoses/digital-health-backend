@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
+@ActiveProfiles("test")
 public class EncounterServiceTest {
 
     @Autowired
@@ -47,10 +49,10 @@ public class EncounterServiceTest {
     @Test
     void createEncounter_shouldPersistAndLink() {
         Encounter e = new Encounter();
-        e.setStart(LocalDateTime.now());
+        e.setStart(LocalDateTime.now()); // <- changed
         e.setEncounterClass("outpatient");
 
-        Encounter saved = encounterService.create(testPatient.getId(), e);
+        Encounter saved = encounterService.createEncounter(testPatient.getId(), e);
         assertNotNull(saved.getId());
         assertEquals(testPatient.getId(), saved.getPatient().getId());
     }
@@ -60,13 +62,13 @@ public class EncounterServiceTest {
         Encounter e = new Encounter(testPatient, LocalDateTime.now(), null, "emergency");
         e = encounterRepo.save(e);
 
-        Encounter found = encounterService.get(e.getId());
+        Encounter found = encounterService.getEncounterByIdAndPatientId(e.getId(), testPatient.getId());
         assertEquals("emergency", found.getEncounterClass());
     }
 
     @Test
     void getEncounter_shouldThrowNotFound() {
-        assertThrows(NotFoundException.class, () -> encounterService.get(999L));
+        assertThrows(NotFoundException.class, () -> encounterService.getEncounterByIdAndPatientId(999L, testPatient.getId()));
     }
 
     @Test
@@ -74,7 +76,7 @@ public class EncounterServiceTest {
         Encounter e = encounterRepo.save(new Encounter(testPatient, LocalDateTime.now(), null, "triage"));
         e.setEncounterClass("follow-up");
 
-        Encounter updated = encounterService.update(e.getId(), e);
+        Encounter updated = encounterService.updateEncounter(testPatient.getId(), e.getId(), e);
         assertEquals("follow-up", updated.getEncounterClass());
     }
 
@@ -83,9 +85,9 @@ public class EncounterServiceTest {
         Encounter e = encounterRepo.save(new Encounter(testPatient, LocalDateTime.now(), null, "outpatient"));
         Long id = e.getId();
 
-        encounterService.delete(id);
+        encounterService.deleteEncounter(testPatient.getId(), id);
 
-        assertThrows(NotFoundException.class, () -> encounterService.get(id));
+        assertThrows(NotFoundException.class, () -> encounterService.getEncountersByPatientId(testPatient.getId()));
     }
 
     @Test
@@ -93,12 +95,12 @@ public class EncounterServiceTest {
         encounterRepo.save(new Encounter(testPatient, LocalDateTime.now(), null, "consultation"));
         encounterRepo.save(new Encounter(testPatient, LocalDateTime.now(), null, "follow-up"));
 
-        List<Encounter> encounters = encounterService.getByPatient(testPatient.getId());
+        List<Encounter> encounters = encounterService.getEncountersByPatientId(testPatient.getId());
         assertEquals(2, encounters.size());
     }
 
     @Test
     void getByPatient_shouldThrowIfPatientMissing() {
-        assertThrows(NotFoundException.class, () -> encounterService.getByPatient(999L));
+        assertThrows(NotFoundException.class, () -> encounterService.getEncountersByPatientId(999L));
     }
 }

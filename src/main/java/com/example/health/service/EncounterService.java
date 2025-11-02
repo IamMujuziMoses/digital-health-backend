@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.example.health.exception.NotFoundException;
 import com.example.health.model.Encounter;
+import com.example.health.model.Observation;
 import com.example.health.model.Patient;
 import com.example.health.repository.EncounterRepository;
 import com.example.health.repository.PatientRepository;
@@ -16,67 +17,58 @@ import org.springframework.stereotype.Service;
 @Service
 public class EncounterService {
 
-    private final EncounterRepository encounterRepo;
-    private final PatientRepository patientRepo;
+    private final EncounterRepository encounterRepository;
+    private final PatientRepository patientRepository;
 
     @Autowired
-    public EncounterService(EncounterRepository encounterRepo, PatientRepository patientRepo) {
-        this.encounterRepo = encounterRepo;
-        this.patientRepo = patientRepo;
+    public EncounterService(EncounterRepository encounterRepository, PatientRepository patientRepository) {
+        this.encounterRepository = encounterRepository;
+        this.patientRepository = patientRepository;
     }
 
-    /**
-     * Create a new encounter for a given patient.
-     */
-    public Encounter create(Long patientId, Encounter encounter) {
-        Patient patient = patientRepo.findById(patientId)
-                .orElseThrow(() -> new NotFoundException("Patient not found with id: " + patientId));
-
-        encounter.setPatient(patient);
-        return encounterRepo.save(encounter);
-    }
-
-    /**
-     * Retrieve an encounter by ID.
-     */
-    public Encounter get(Long id) {
-        return encounterRepo.findById(id)
-                .orElseThrow(() -> new NotFoundException("Encounter not found with id: " + id));
-    }
-
-    /**
-     * Update an encounter.
-     */
-    public Encounter update(Long id, Encounter updated) {
-        Encounter existing = get(id);
-        existing.setStart(updated.getStart());
-        existing.setEnd(updated.getEnd());
-        existing.setEncounterClass(updated.getEncounterClass());
-        return encounterRepo.save(existing);
-    }
-
-    /**
-     * Delete an encounter.
-     */
-    public void delete(Long id) {
-        Encounter encounter = get(id);
-        encounterRepo.delete(encounter);
-    }
-
-    /**
-     * Get all encounters for a given patient.
-     */
-    public List<Encounter> getByPatient(Long patientId) {
-        if (!patientRepo.existsById(patientId)) {
+    public List<Encounter> getEncountersByPatientId(Long patientId) {
+        if (!patientRepository.existsById(patientId)) {
             throw new NotFoundException("Patient not found with id: " + patientId);
         }
-        return encounterRepo.findByPatientId(patientId);
+        List<Encounter> encounters = encounterRepository.findByPatient_Id(patientId);
+        if (encounters.isEmpty()) {
+            throw new NotFoundException("No encounters found for patient " + patientId);
+        }
+        return encounters;
     }
 
-    /**
-     * List all encounters in the system.
-     */
-    public List<Encounter> getAll() {
-        return encounterRepo.findAll();
+    public Encounter getEncounterByIdAndPatientId(Long encounterId, Long patientId) {
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new NotFoundException("Patient not found with ID " + patientId));
+        return encounterRepository.findByIdAndPatient(encounterId, patient)
+                .orElseThrow(() -> new NotFoundException(
+                        "Encounter not found with ID " + encounterId + " for patient " + patientId));
+    }
+
+    public Encounter createEncounter(Long patientId, Encounter encounterRequest) {
+        Patient patient = patientRepository.findById(patientId)
+                .orElseThrow(() -> new NotFoundException("Patient not found with ID " + patientId));
+        encounterRequest.setPatient(patient);
+
+        if (encounterRequest.getObservations() != null) {
+            for (Observation obs : encounterRequest.getObservations()) {
+                obs.setEncounter(encounterRequest);
+            }
+        }
+
+        return encounterRepository.save(encounterRequest);
+    }
+
+    public void deleteEncounter(Long patientId, Long encounterId) {
+        Encounter encounter = getEncounterByIdAndPatientId(encounterId, patientId);
+        encounterRepository.delete(encounter);
+    }
+
+    public Encounter updateEncounter(Long patientId, Long encounterId, Encounter updatedEncounter) {
+        Encounter existing = getEncounterByIdAndPatientId(encounterId, patientId);
+        existing.setStart(updatedEncounter.getStart());
+        existing.setEnd(updatedEncounter.getEnd());
+        existing.setEncounterClass(updatedEncounter.getEncounterClass());
+        return encounterRepository.save(existing);
     }
 }

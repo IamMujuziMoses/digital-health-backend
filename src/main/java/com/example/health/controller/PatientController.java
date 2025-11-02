@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.example.health.model.Patient;
 import com.example.health.service.PatientService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,7 +31,7 @@ public class PatientController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Patient create(@RequestBody Patient patient) {
+    public Patient create(@RequestBody @Valid Patient patient) {
         return patientService.create(patient);
     }
 
